@@ -209,7 +209,7 @@ docker exec clab-$STUDENT-l5-dc1 vtysh -c "show ip route"
 ```
 
 ```bash
-docker exec clab-$STUDENT-l5-srv1 curl -s -o /dev/null +  -w "%{http_code}\n" http://198.51.100.1/
+docker exec clab-$STUDENT-l5-srv1 curl -s -o /dev/null -w "%{http_code}\n" http://198.51.100.1/
 docker logs --tail 2 clab-$STUDENT-l5-isp
 ```
 
@@ -236,7 +236,7 @@ add chain=forward action=drop comment="default deny"
 Я проверила, что запрос из `srv1` в интернет проходит, а входящий ping со стороны `isp` блокируется. После проверки счетчик правила `default deny` увеличился.
 
 ```bash
-docker exec clab-$STUDENT-l5-srv1 curl -s -o /dev/null +  -w "%{http_code}\n" http://198.51.100.1/
+docker exec clab-$STUDENT-l5-srv1 curl -s -o /dev/null -w "%{http_code}\n" http://198.51.100.1/
 docker exec clab-$STUDENT-l5-isp ip route replace 10.84.0.0/16 via 100.64.1.2
 docker exec clab-$STUDENT-l5-isp ping -c 2 -W 1 10.84.100.10
 ```
@@ -283,20 +283,20 @@ hq +7YooYsQLLaNCiSdqUM7iKuAYXNv4HqgrTPX01LTQBA=
 На `hq`.
 
 ```routeros
-/interface wireguard peers add interface=wg-br +    public-key="13u2HtupQIe/XBuFPMZsHLUdDnhWD3vzETaO3BiqWSA=" +    endpoint-address=100.64.2.2 endpoint-port=13084 +    allowed-address=10.84.254.2/32,10.84.200.0/24 persistent-keepalive=25s
+/interface wireguard peers add interface=wg-br public-key="13u2HtupQIe/XBuFPMZsHLUdDnhWD3vzETaO3BiqWSA=" endpoint-address=100.64.2.2 endpoint-port=13084 allowed-address=10.84.254.2/32,10.84.200.0/24 persistent-keepalive=25s
 /ip route add dst-address=10.84.200.0/24 gateway=wg-br
-/ip firewall filter add chain=input action=accept protocol=udp dst-port=13084 +    comment="WireGuard" place-before=[find comment="drop other from WAN"]
-/ip firewall filter add chain=forward action=accept in-interface=wg-br +    out-interface=ether2 comment="branch -> DC" place-before=[find comment="default deny"]
-/ip firewall filter add chain=forward action=accept in-interface=ether2 +    out-interface=wg-br comment="DC -> branch" place-before=[find comment="default deny"]
+/ip firewall filter add chain=input action=accept protocol=udp dst-port=13084 comment="WireGuard" place-before=[find comment="drop other from WAN"]
+/ip firewall filter add chain=forward action=accept in-interface=wg-br out-interface=ether2 comment="branch -> DC" place-before=[find comment="default deny"]
+/ip firewall filter add chain=forward action=accept in-interface=ether2 out-interface=wg-br comment="DC -> branch" place-before=[find comment="default deny"]
 /ip firewall filter print
 ```
 
 На `br`.
 
 ```routeros
-/interface wireguard peers add interface=wg-hq +    public-key="+7YooYsQLLaNCiSdqUM7iKuAYXNv4HqgrTPX01LTQBA=" +    endpoint-address=100.64.1.2 endpoint-port=13084 +    allowed-address=10.84.254.1/32,10.84.100.0/24 persistent-keepalive=25s
+/interface wireguard peers add interface=wg-hq public-key="+7YooYsQLLaNCiSdqUM7iKuAYXNv4HqgrTPX01LTQBA=" endpoint-address=100.64.1.2 endpoint-port=13084 allowed-address=10.84.254.1/32,10.84.100.0/24 persistent-keepalive=25s
 /ip route add dst-address=10.84.100.0/24 gateway=wg-hq
-/ip firewall nat add chain=srcnat out-interface=ether2 +    action=masquerade comment="branch -> Internet"
+/ip firewall nat add chain=srcnat out-interface=ether2 action=masquerade comment="branch -> Internet"
 ```
 
 ### Задание 5.3. Анонс сети филиала в ЦОД
@@ -315,14 +315,14 @@ hq +7YooYsQLLaNCiSdqUM7iKuAYXNv4HqgrTPX01LTQBA=
 После настройки я проверила маршрут сети филиала на `dc1`, связь от `pcb` до `srv1` и состояние пиров WireGuard. Во время ping на `isp` выполнялся захват UDP пакетов, который позволил увидеть внешний трафик туннеля.
 
 ```bash
-docker exec clab-$STUDENT-l5-dc1 +  vtysh -c "show ip route 10.84.200.0/24"
+docker exec clab-$STUDENT-l5-dc1 vtysh -c "show ip route 10.84.200.0/24"
 docker exec clab-$STUDENT-l5-pcb ping -c 3 10.84.100.10
 ```
 
 Во втором терминале одновременно с ping.
 
 ```bash
-docker exec clab-$STUDENT-l5-isp +  timeout 10 tcpdump -nni eth2 -c 6 udp
+docker exec clab-$STUDENT-l5-isp timeout 10 tcpdump -nni eth2 -c 6 udp
 ```
 
 ```routeros
@@ -347,21 +347,21 @@ docker exec clab-$STUDENT-l5-isp +  timeout 10 tcpdump -nni eth2 -c 6 udp
 Через REST я получила имя устройства, адреса и состояние BGP, затем создала запись address list методом PUT, изменила ее методом PATCH и удалила методом DELETE.
 
 ```bash
-HQ=$(docker inspect -f +  '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' +  clab-$STUDENT-l5-hq)
+HQ=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' clab-$STUDENT-l5-hq)
 
 curl -s -u admin:admin http://$HQ/rest/system/identity | jq
 curl -s -u admin:admin http://$HQ/rest/ip/address |
   jq -r '.[] | "\(.address)\t\(.interface)"'
 curl -s -u admin:admin http://$HQ/rest/routing/bgp/session | jq
 
-curl -s -u admin:admin -X PUT +  http://$HQ/rest/ip/firewall/address-list +  -H "content-type: application/json" +  -d '{"list":"lab","address":"192.0.2.84","comment":"lapshina"}' | jq
+curl -s -u admin:admin -X PUT http://$HQ/rest/ip/firewall/address-list -H "content-type: application/json" -d '{"list":"lab","address":"192.0.2.84","comment":"lapshina"}' | jq
 
-ID=$(curl -s -u admin:admin +  "http://$HQ/rest/ip/firewall/address-list?list=lab" |
+ID=$(curl -s -u admin:admin "http://$HQ/rest/ip/firewall/address-list?list=lab" |
   jq -r '.[0].".id"')
 
-curl -s -u admin:admin -X PATCH +  http://$HQ/rest/ip/firewall/address-list/$ID +  -H "content-type: application/json" +  -d '{"comment":"patched by REST"}' | jq
+curl -s -u admin:admin -X PATCH http://$HQ/rest/ip/firewall/address-list/$ID -H "content-type: application/json" -d '{"comment":"patched by REST"}' | jq
 
-curl -s -u admin:admin -X DELETE +  http://$HQ/rest/ip/firewall/address-list/$ID +  -w "%{http_code}\n"
+curl -s -u admin:admin -X DELETE http://$HQ/rest/ip/firewall/address-list/$ID -w "%{http_code}\n"
 ```
 
 ### Задание 6.3. Выгрузка конфигурации в Git
@@ -372,7 +372,7 @@ curl -s -u admin:admin -X DELETE +  http://$HQ/rest/ip/firewall/address-list/$ID
 mkdir -p configs
 ssh admin@clab-$STUDENT-l5-hq "/export terse" > configs/hq.rsc
 ssh admin@clab-$STUDENT-l5-br "/export terse" > configs/br.rsc
-docker exec clab-$STUDENT-l5-dc1 +  vtysh -c "show running-config" > configs/dc1-frr.conf
+docker exec clab-$STUDENT-l5-dc1 vtysh -c "show running-config" > configs/dc1-frr.conf
 ```
 
 Приватный ключ WireGuard не входит в обычный export, потому что он дает доступ к защищенному туннелю. Такие секреты нужно хранить вне репозитория, например в менеджере секретов по типу Vault, а при случайной публикации ключ необходимо заменить.
@@ -443,7 +443,7 @@ docker exec clab-$STUDENT-l5-dc1 vtysh -c "show ip route bgp"
 NAT подтверждается кодом HTTP `200` и адресом `100.64.1.2` в журнале `isp`.
 
 ```bash
-docker exec clab-$STUDENT-l5-srv1 curl -s -o /dev/null +  -w "%{http_code}\n" http://198.51.100.1/
+docker exec clab-$STUDENT-l5-srv1 curl -s -o /dev/null -w "%{http_code}\n" http://198.51.100.1/
 docker logs --tail 2 clab-$STUDENT-l5-isp
 ```
 
