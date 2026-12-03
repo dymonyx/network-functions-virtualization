@@ -39,14 +39,16 @@ flowchart LR
     OVS ---|"9"| SRV
 ```
 
-| Компонент ETSI | Реализация |
+- Соответствие компонентов работы архитектуре ETSI:
+
+| ETSI NFV | В этой работе |
 | --- | --- |
-| NFVI | Хост, контейнеры и OVS |
-| VIM | Docker и Containerlab |
-| SDN-контроллер | OpenDaylight |
+| NFVI | Сервер, Docker, OVS (userspace datapath) |
+| VIM | Docker + containerlab (создание контейнеров и каналов) |
+| SDN-контроллер / WIM | OpenDaylight (OpenFlow Plugin) |
 | VNFM | `vnfm.sh` |
 | NFVO | `nfvo.py` |
-| VNFD / VNFFGD | `descriptors/` и `vnffg.yaml` |
+| VNFD / VNFFGD | `descriptors/*.yaml` / `vnffg.yaml` |
 
 ## Этап 1. NFVI и контроллер
 
